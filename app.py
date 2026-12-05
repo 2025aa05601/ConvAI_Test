@@ -107,9 +107,9 @@ st.markdown("""
 # =======================================
 
 DEFAULTS = {
-    "target": None,
-    "current": None,
-    "months": None,
+    "target": 100000,
+    "current": 20000,
+    "months": 8,
     "messages": [
         {
             "role": "assistant",
