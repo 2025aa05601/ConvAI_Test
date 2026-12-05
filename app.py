@@ -379,45 +379,23 @@ with chat_col:
             # Refresh dashboard and chat
             st.rerun()
 
-
-# =======================================
-# DISCLAIMER
-# =======================================
-
-st.divider()
-
-st.warning(
-    "SaveWise is an educational savings planning tool. "
-    "It does not provide professional financial or investment advice "
-    "or guarantee financial outcomes.",
-    icon="⚠️"
-)
-
-
 # =======================================
 # FOOTER
 # =======================================
+st.divider()
 
 st.html("""
 <div class="footer">
 
     <div style="font-size:16px; margin-bottom:10px;">
-        <b style="color:#2563EB;">💰 SaveWise</b>
+        <b style="color:#2563EB;">💰 Savings Goal Planner </b>
         | Plan smarter. Save better.
     </div>
 
     <div style="margin-bottom:10px;">
         📊 Analytics &nbsp; | &nbsp;
         💡 Savings Tips
-    </div>
-
-    <div style="font-size:12px;">
-        🔒 Your savings journey, made simple.
-    </div>
-
-    <div style="font-size:11px; margin-top:8px;">
-        © 2026 SaveWise. All rights reserved.
-    </div>
+    </div>  
 
 </div>
 """)
