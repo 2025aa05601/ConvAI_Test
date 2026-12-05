@@ -16,7 +16,7 @@ from core import (
 # =======================================
 
 st.set_page_config(
-    page_title="SaveWise - Savings Planner",
+    page_title="Savings Goal Planner",
     page_icon="💰",
     layout="wide",
     initial_sidebar_state="collapsed"
@@ -114,7 +114,7 @@ DEFAULTS = {
         {
             "role": "assistant",
             "content": (
-                "Hello! 👋 Welcome to SaveWise. "
+                "Hello! 👋 Welcome to Savings Goal Planner. "
                 "I can help you manage your savings target, "
                 "current savings and timeline. "
                 "Type 'help' to see what I can do."
