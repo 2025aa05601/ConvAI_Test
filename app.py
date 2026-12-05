@@ -101,16 +101,21 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
-
 # =======================================
 # SESSION STATE
 # =======================================
 
-DEFAULTS = {
-    "target": 100000,
-    "current": 20000,
-    "months": 8,
-    "messages": [
+if "goals" not in st.session_state:
+    st.session_state.goals = []
+
+if "next_goal_id" not in st.session_state:
+    st.session_state.next_goal_id = 1
+
+if "active_goal_id" not in st.session_state:
+    st.session_state.active_goal_id = None
+
+if "messages" not in st.session_state:
+    st.session_state.messages = [
         {
             "role": "assistant",
             "content": (
@@ -121,28 +126,41 @@ DEFAULTS = {
             )
         }
     ]
-}
-
-for key, value in DEFAULTS.items():
-    if key not in st.session_state:
-        st.session_state[key] = value
-
 
 # =======================================
 # CURRENT SAVINGS CALCULATIONS
 # =======================================
 
-target = st.session_state.target
-current = st.session_state.current
-months = st.session_state.months
+if st.session_state.goals:
 
-monthly_savings = calculate_monthly_contribution(
-    target, current, months
-)
+    total_target = sum(
+        goal["target"] for goal in st.session_state.goals
+    )
+    total_current = sum(
+        goal["current"] for goal in st.session_state.goals
+    )
+    total_remaining = max(
+        total_target - total_current,
+        0
+    )
+    total_monthly = sum(
+        calculate_monthly_contribution(
+            goal["target"],
+            goal["current"],
+            goal["months"]
+        )
+        for goal in st.session_state.goals
+    )
 
-remaining = max(target - current, 0)
-progress = progress_percent(target, current)
-status = get_plan_status(target, current)
+else:
+    total_target = None
+    total_current = None
+    total_remaining = None
+    total_monthly = None
+
+remaining = max(total_target - total_current, 0)
+progress = progress_percent(total_target, total_current)
+status = get_plan_status(total_target, total_current)
 
 
 # =======================================
@@ -158,31 +176,17 @@ with st.container(key="dashboard_header"):
         "and achieve your financial goals."
     )
 
-    col1, col2, col3, col4 = st.columns(4)
+    if st.session_state.goals:
 
-    with col1:
-        st.metric(
-            "Target Amount",
-            format_currency(target)
-        )
+        col1, col2, col3, col4 = st.columns(4)
 
-    with col2:
-        st.metric(
-            "Current Savings Amount",
-            format_currency(current)
-        )
+        col1.metric("Total Target", format_currency(total_target))
+        col2.metric("Total Saved", format_currency(total_current))
+        col3.metric("Remaining Amount", format_currency(total_remaining))
+        col4.metric("Monthly Savings Needed", format_currency(total_monthly))
 
-    with col3:
-        st.metric(
-            "Remaining Amount",
-            format_currency(remaining)
-        )
-
-    with col4:
-        st.metric(
-            "Required Monthly Savings",
-            format_currency(monthly_savings)
-        )
+    else:
+        st.info("Create your first savings goal to view your dashboard.")
 
 
 # =======================================
@@ -203,78 +207,75 @@ with dashboard_col:
 
     st.subheader("🎯 Your Savings Progress")
 
-    # Progress chart
-    fig = go.Figure()
+    if st.session_state.goals:
 
-    fig.add_trace(go.Bar(
-        y=["Savings Goal"],
-        x=[current],
-        name="Saved",
-        orientation="h",
-        marker_color="#16845B",
-        text=[f"₹{current:,.0f}"],
-        textposition="inside"
-    ))
-
-    fig.add_trace(go.Bar(
-        y=["Savings Goal"],
-        x=[remaining],
-        name="Remaining",
-        orientation="h",
-        marker_color="#E6EDE8",
-        text=[f"₹{remaining:,.0f}"],
-        textposition="inside"
-    ))
-
-    fig.update_layout(
-        barmode="stack",
-        title=f"{progress:.1f}% Completed",
-        xaxis_title="Amount (₹)",
-        yaxis_title="",
-        xaxis=dict(range=[0, max(target, 1)]),
-        height=180,
-        showlegend=True,
-        legend=dict(
-            orientation="h",
-            y=-0.4
-        ),
-        margin=dict(
-            l=20,
-            r=20,
-            t=50,
-            b=55
+        # Get the selected goal
+        selected_goal = next(
+            (
+                goal for goal in st.session_state.goals
+                if goal["id"] == st.session_state.active_goal_id
+            ),
+            st.session_state.goals[0]
         )
-    )
 
-    st.plotly_chart(
-        fig,
-        use_container_width=True,
-        config={"displayModeBar": False}
-    )
+        target = selected_goal["target"]
+        current = selected_goal["current"]
+
+        remaining = max(target - current, 0)
+
+        progress = progress_percent(target, current)
+
+        # Create chart only when a goal exists
+        fig = go.Figure()
+
+        fig.add_trace(go.Bar(
+            y=["Savings Goal"],
+            x=[current],
+            name="Saved",
+            orientation="h",
+            marker_color="#16845B"
+        ))
+
+        fig.add_trace(go.Bar(
+            y=["Savings Goal"],
+            x=[remaining],
+            name="Remaining",
+            orientation="h",
+            marker_color="#E6EDE8"
+        ))
+
+        fig.update_layout(
+            barmode="stack",
+            title=f"{progress:.1f}% Completed",
+            xaxis_title="Amount (₹)",
+            yaxis_title="",
+            xaxis=dict(range=[0, max(target, 1)]),
+            height=230,
+            showlegend=True
+        )
+
+        st.plotly_chart(
+            fig,
+            use_container_width=True
+        )
+    else:
+        st.info(
+            "Your savings progress chart will appear "
+            "after you create your first goal."
+        )
 
     # Monthly plan
     st.subheader("📅 Your Monthly Savings Plan")
-
-    if remaining == 0:
-
-        st.success(
-            "Congratulations! You have achieved your savings goal. 🎉"
-        )
-
-    else:
-
+    if st.session_state.goals:
         st.write(
-            f"To reach your goal in **{months} months**, "
-            f"you need to save approximately "
-            f"**{format_currency(monthly_savings)} per month**."
+        f"To reach your goal, you need to save "
+        f"approximately **{format_currency(monthly_savings)} per month**."
         )
-
-        st.caption(
-            "This estimate assumes equal monthly contributions "
-            "and excludes interest or investment returns."
+    else:
+        st.info(
+            "Your monthly savings plan will appear "
+            "after you add a savings goal."
         )
-
-
 # =======================================
 # RIGHT SIDE: CHAT PANEL
 # =======================================
