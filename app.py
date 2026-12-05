@@ -122,10 +122,87 @@ if "messages" not in st.session_state:
                 "Hello! 👋 Welcome to Savings Goal Planner. "
                 "I can help you manage your savings target, "
                 "current savings and timeline. "
-                "Type 'help' to see what I can do."
             )
         }
     ]
+
+# =======================================
+# ADD NEW SAVINGS GOAL
+# =======================================
+
+st.subheader("➕ Add a New Savings Goal")
+
+with st.expander("Create a new goal", expanded=True):
+
+    with st.form("add_goal_form", clear_on_submit=True):
+
+        goal_name = st.text_input(
+            "Goal Name",
+            placeholder="Enter your goal name"
+        )
+
+        target_amount = st.number_input(
+            "Target Amount (₹)",
+            min_value=0,
+            value=None,
+            placeholder="Enter target amount"
+        )
+
+        current_amount = st.number_input(
+            "Current Savings (₹)",
+            min_value=0,
+            value=None,
+            placeholder="Enter current savings"
+        )
+
+        months = st.number_input(
+            "Deadline (months)",
+            min_value=1,
+            value=None,
+            placeholder="Enter number of months"
+        )
+
+        submitted = st.form_submit_button(
+            "Add Savings Goal",
+            use_container_width=True
+        )
+
+        if submitted:
+
+            if not goal_name.strip():
+                st.error("Please enter a goal name.")
+
+            elif target_amount is None or target_amount <= 0:
+                st.error("Please enter a valid target amount.")
+
+            elif current_amount is None:
+                st.error("Please enter your current savings.")
+
+            elif current_amount > target_amount:
+                st.error("Current savings cannot exceed target.")
+
+            elif months is None:
+                st.error("Please enter your savings timeline.")
+
+            else:
+
+                new_goal = {
+                    "id": st.session_state.next_goal_id,
+                    "name": goal_name.strip(),
+                    "target": target_amount,
+                    "current": current_amount,
+                    "months": months
+                }
+
+                st.session_state.goals.append(new_goal)
+
+                st.session_state.active_goal_id = new_goal["id"]
+
+                st.session_state.next_goal_id += 1
+
+                st.success("Savings goal added successfully!")
+
+                st.rerun()
 
 # =======================================
 # CURRENT SAVINGS CALCULATIONS
@@ -136,13 +213,16 @@ if st.session_state.goals:
     total_target = sum(
         goal["target"] for goal in st.session_state.goals
     )
+
     total_current = sum(
         goal["current"] for goal in st.session_state.goals
     )
+
     total_remaining = max(
         total_target - total_current,
         0
     )
+
     total_monthly = sum(
         calculate_monthly_contribution(
             goal["target"],
@@ -153,6 +233,7 @@ if st.session_state.goals:
     )
 
 else:
+
     total_target = None
     total_current = None
     total_remaining = None
@@ -204,7 +285,8 @@ with dashboard_col:
 
     if st.session_state.goals:
 
-        # Get the selected goal
+        # Get selected goal
+
         selected_goal = next(
             (
                 goal for goal in st.session_state.goals
@@ -215,12 +297,22 @@ with dashboard_col:
 
         target = selected_goal["target"]
         current = selected_goal["current"]
+        months = selected_goal["months"]
 
         remaining = max(target - current, 0)
 
         progress = progress_percent(target, current)
 
-        # Create chart only when a goal exists
+        monthly_savings = calculate_monthly_contribution(
+            target,
+            current,
+            months
+        )
+
+        status = get_plan_status(target, current)
+
+        # Progress chart
+
         fig = go.Figure()
 
         fig.add_trace(go.Bar(
@@ -251,25 +343,40 @@ with dashboard_col:
 
         st.plotly_chart(
             fig,
-            use_container_width=True
-        )
-    else:
-        st.info(
-            "Your savings progress chart will appear "
-            "after you create your first goal."
+            use_container_width=True,
+            config={"displayModeBar": False}
         )
 
-    # Monthly plan
-    st.subheader("📅 Your Monthly Savings Plan")
-    if st.session_state.goals:
-        st.write(
-        f"To reach your goal, you need to save "
-        f"approximately **{format_currency(monthly_savings)} per month**."
-        )
+        # Monthly savings plan
+
+        st.subheader("📅 Your Monthly Savings Plan")
+
+        if remaining == 0:
+
+            st.success("Congratulations! Goal achieved! 🎉")
+
+        else:
+
+            st.write(
+                f"To reach **{selected_goal['name']}** "
+                f"in **{months} months**, you need to save "
+                f"approximately **{format_currency(monthly_savings)} "
+                f"per month**."
+            )
+
+        st.caption(f"Current status: {status}")
+
     else:
+
         st.info(
-            "Your monthly savings plan will appear "
-            "after you add a savings goal."
+            "Your savings progress chart will appear "
+            "after you create your first savings goal."
+        )
+
+        st.subheader("📅 Your Monthly Savings Plan")
+
+        st.info(
+            "Create a savings goal to calculate your monthly savings plan."
         )
 # =======================================
 # RIGHT SIDE: CHAT PANEL
@@ -283,90 +390,140 @@ with chat_col:
 
         st.caption("Your personal savings planning assistant")
 
-        # Scrollable chat history
-        with st.container(
-            height=420,
-            key="chat_history",
-            border=True
-        ):
+        # Check whether goals exist
 
-            for msg in st.session_state.messages:
+        if st.session_state.goals:
 
-                with st.chat_message(msg["role"]):
-                    st.markdown(msg["content"])
+            # Select a goal
 
-        # Message input form
-        with st.form(
-            "chat_form",
-            clear_on_submit=True
-        ):
+            goal_options = {
+                goal["id"]: goal["name"]
+                for goal in st.session_state.goals
+            }
 
-            user_input = st.text_input(
-                "Your message",
-                placeholder="Example: Target 150000",
-                label_visibility="collapsed"
-            )
+            if st.session_state.active_goal_id not in goal_options:
 
-            send_button = st.form_submit_button(
-                "Send ➤",
-                use_container_width=True
-            )
-
-        # Process message
-        if send_button and user_input.strip():
-
-            # Store user message
-            st.session_state.messages.append({
-                "role": "user",
-                "content": user_input
-            })
-
-            # Process chatbot response
-            response, new_target, new_current, new_months = (
-                process_message(
-                    user_input,
-                    st.session_state.target,
-                    st.session_state.current,
-                    st.session_state.months
+                st.session_state.active_goal_id = (
+                    next(iter(goal_options))
                 )
+
+            selected_goal_id = st.selectbox(
+                "Choose a goal",
+                options=list(goal_options.keys()),
+                format_func=lambda x: goal_options[x],
+                key="active_goal_selector"
             )
 
-            # Update session state
-            st.session_state.target = new_target
-            st.session_state.current = new_current
-            st.session_state.months = new_months
+            st.session_state.active_goal_id = selected_goal_id
 
-            # Recalculate savings plan
-            updated_monthly = calculate_monthly_contribution(
-                new_target,
-                new_current,
-                new_months
+            selected_goal = next(
+                goal for goal in st.session_state.goals
+                if goal["id"] == selected_goal_id
             )
 
-            updated_remaining = max(
-                new_target - new_current,
-                0
+            # Scrollable chat history
+
+            with st.container(
+                height=420,
+                key="chat_history",
+                border=True
+            ):
+
+                for msg in st.session_state.messages:
+
+                    with st.chat_message(msg["role"]):
+                        st.markdown(msg["content"])
+
+            # Chat input
+
+            with st.form("chat_form", clear_on_submit=True):
+
+                user_input = st.text_input(
+                    "Your message",
+                    placeholder="Example: Target 150000",
+                    label_visibility="collapsed"
+                )
+
+                send_button = st.form_submit_button(
+                    "Send ➤",
+                    use_container_width=True
+                )
+
+            # Process chatbot message
+
+            if send_button and user_input.strip():
+
+                st.session_state.messages.append({
+                    "role": "user",
+                    "content": user_input
+                })
+
+                # Pass selected goal values to core.py
+
+                response, new_target, new_current, new_months = (
+                    process_message(
+                        user_input,
+                        selected_goal["target"],
+                        selected_goal["current"],
+                        selected_goal["months"]
+                    )
+                )
+
+                # Update selected goal only
+
+                selected_goal["target"] = new_target
+                selected_goal["current"] = new_current
+                selected_goal["months"] = new_months
+
+                # Calculate updated values
+
+                updated_remaining = max(
+                    new_target - new_current,
+                    0
+                )
+
+                updated_monthly = calculate_monthly_contribution(
+                    new_target,
+                    new_current,
+                    new_months
+                )
+
+                # Updated chatbot response
+
+                response += (
+                    f"\n\n### Updated Goal: {selected_goal['name']}"
+                    f"\n- **Target:** {format_currency(new_target)}"
+                    f"\n- **Current Savings:** {format_currency(new_current)}"
+                    f"\n- **Remaining:** {format_currency(updated_remaining)}"
+                    f"\n- **Monthly Contribution:** "
+                    f"{format_currency(updated_monthly)}"
+                    f"\n- **Timeline:** {new_months} months"
+                )
+
+                st.session_state.messages.append({
+                    "role": "assistant",
+                    "content": response
+                })
+
+                st.rerun()
+
+        else:
+
+            st.info(
+                "Create your first savings goal to start "
+                "using the Savings Assistant."
             )
 
-            # Add updated plan to chatbot response
-            response += (
-                "\n\n### Updated Savings Plan"
-                f"\n- **Target:** {format_currency(new_target)}"
-                f"\n- **Current Savings:** {format_currency(new_current)}"
-                f"\n- **Remaining:** {format_currency(updated_remaining)}"
-                f"\n- **Monthly Contribution:** "
-                f"{format_currency(updated_monthly)}"
-                f"\n- **Timeline:** {new_months} months"
-            )
+            with st.container(
+                height=350,
+                key="chat_history",
+                border=True
+            ):
 
-            # Store assistant response
-            st.session_state.messages.append({
-                "role": "assistant",
-                "content": response
-            })
+                for msg in st.session_state.messages:
 
-            # Refresh dashboard and chat
-            st.rerun()
+                    with st.chat_message(msg["role"]):
+                        st.markdown(msg["content"])
 
 # =======================================
 # FOOTER
