@@ -157,9 +157,8 @@ def process_message(message, target, current, months):
             "You can update your savings plan by sending messages such as:\n\n"
             "- Target 150000\n"
             "- Current savings 30000\n"
-            "- Months 10\n"
-            "- Calculate my monthly contribution"
-        )
+            "- Months 10\n
+            )
 
     else:
 
