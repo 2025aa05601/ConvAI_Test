@@ -307,7 +307,7 @@ if user_input:
 # FOOTER
 # ---------------------------------------
 
-st.markdown("""
+st.html("""
 <div class="footer">
 
     <div style="font-size:16px; margin-bottom:10px;">
@@ -317,4 +317,4 @@ st.markdown("""
         | Plan smarter. Save better.
     </div>
 </div>
-""", unsafe_allow_html=True)
+""")
