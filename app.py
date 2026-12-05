@@ -100,7 +100,12 @@ st.markdown("""
 
 </style>
 """, unsafe_allow_html=True)
+st.title("💰 Savings Goal Planner")
 
+st.caption(
+    "Plan your savings, track your progress, "
+    "and achieve your financial goals."
+)
 # =======================================
 # SESSION STATE
 # =======================================
@@ -244,13 +249,6 @@ else:
 # =======================================
 
 with st.container(key="dashboard_header"):
-
-    st.title("💰 Savings Goal Planner")
-
-    st.caption(
-        "Plan your savings, track your progress, "
-        "and achieve your financial goals."
-    )
 
     if st.session_state.goals:
 
