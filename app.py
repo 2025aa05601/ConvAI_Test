@@ -232,17 +232,17 @@ with dashboard_col:
         xaxis_title="Amount (₹)",
         yaxis_title="",
         xaxis=dict(range=[0, max(target, 1)]),
-        height=130,
+        height=230,
         showlegend=True,
         legend=dict(
             orientation="h",
             y=-0.4
         ),
         margin=dict(
-            l=40,
-            r=40,
-            t=70,
-            b=80
+            l=20,
+            r=20,
+            t=50,
+            b=55
         )
     )
 
