@@ -274,8 +274,6 @@ with dashboard_col:
             "and excludes interest or investment returns."
         )
 
-    st.write(f"Current status: {status}")
-
 
 # =======================================
 # RIGHT SIDE: CHAT PANEL
