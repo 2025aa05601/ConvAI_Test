@@ -141,9 +141,7 @@ monthly_savings = calculate_monthly_contribution(
 )
 
 remaining = max(target - current, 0)
-
 progress = progress_percent(target, current)
-
 status = get_plan_status(target, current)
 
 
@@ -164,26 +162,26 @@ with st.container(key="dashboard_header"):
 
     with col1:
         st.metric(
-            "Monthly Savings",
-            format_currency(monthly_savings)
-        )
-
-    with col2:
-        st.metric(
-            "Remaining",
-            format_currency(remaining)
-        )
-
-    with col3:
-        st.metric(
             "Target Amount",
             format_currency(target)
         )
 
+    with col2:
+        st.metric(
+            "Current Savings Amount",
+            format_currency(current)
+        )
+
+    with col3:
+        st.metric(
+            "Remaining Amount",
+            format_currency(remaining)
+        )
+
     with col4:
         st.metric(
-            "Goal Progress",
-            f"{progress:.1f}%"
+            "Required Monthly Savings",
+            format_currency(monthly_savings)
         )
 
 
