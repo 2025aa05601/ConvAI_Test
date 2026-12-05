@@ -276,9 +276,6 @@ with dashboard_col:
             "and excludes interest or investment returns."
         )
 
-    # Progress bar
-    st.progress(progress / 100)
-
     st.caption(f"Current status: {status}")
 
 
