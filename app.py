@@ -40,6 +40,23 @@ st.markdown("""
     border-radius: 12px;
     padding: 12px;
     background: white;
+
+/* Fixed chat input at bottom */
+[data-testid="stChatInput"] {
+    position: fixed;
+    bottom: 35px;
+    left: 280px;
+    right: 30px;
+    z-index: 999;
+    background: white;
+}
+
+/* Footer spacing */
+.footer {
+    padding-top: 80px;
+    text-align: center;
+    color: #71827B;
+}
 }
 
 </style>
