@@ -349,26 +349,6 @@ with st.container(height=350, border=True):
         with st.chat_message(msg["role"]):
             st.write(msg["content"])
 
-
-# Chat input remains outside the scrolling history
-if prompt := st.chat_input("Ask your savings assistant..."):
-    st.session_state.messages.append(
-        {"role": "user", "content": prompt}
-    )
-
-    # Replace this with your AI response logic
-    response = "Let's review your savings goals and monthly targets."
-
-    st.session_state.messages.append(
-        {"role": "assistant", "content": response}
-    )
-
-    st.rerun()
-# Display conversation history
-for msg in st.session_state.messages:
-    with st.chat_message(msg["role"]):
-        st.markdown(msg["content"])
-
 # Receive new user message
 user_input = st.chat_input(
     "Example: Change my target to ₹150000"
