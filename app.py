@@ -3,107 +3,426 @@ from datetime import date
 import re
 from core import calculate_monthly_contribution, progress_percent, parse_amount, parse_months, deadline_from_months, months_until
 
-st.set_page_config(page_title="Savings Goal Planner", page_icon="🎯", layout="centered")
-st.title("🎯 Savings Goal Planner")
-st.caption("A conversational assistant to turn a savings target into a practical monthly plan.")
+# --------------------------------------------------
+# PAGE CONFIGURATION
+# --------------------------------------------------
 
-DEFAULT = {"target": None, "current": None, "deadline": None, "months": None}
-if "slots" not in st.session_state:
-    st.session_state.slots = DEFAULT.copy()
-if "messages" not in st.session_state:
-    st.session_state.messages = [{"role":"assistant","content":"Welcome! I can help you plan a savings goal. What is your target amount? (For example, ₹1,00,000)"}]
+st.set_page_config(
+    page_title="Savings Goal Planner",
+    page_icon="💰",
+    layout="wide",
+    initial_sidebar_state="expanded"
+)
 
-def reply(text):
-    s = st.session_state.slots
-    low = text.lower()
-    amount = parse_amount(text)
+# --------------------------------------------------
+# CUSTOM STYLING
+# --------------------------------------------------
 
-    # Corrections are interpreted using explicit field words.
-    if any(k in low for k in ["target", "goal", "want to save", "save ₹", "save rs"]):
-        if amount is not None:
-            s["target"] = amount
-    elif any(k in low for k in ["already saved", "current savings", "saved so far", "i have saved"]):
-        if amount is not None:
-            s["current"] = amount
-    elif any(k in low for k in ["change", "revise", "make it", "deadline", "months", "month"]):
-        months = parse_months(text)
-        if months is not None:
-            s["months"] = months
-            s["deadline"] = deadline_from_months(months)
-        elif amount is not None and s["target"] is None:
-            s["target"] = amount
+st.markdown("""
+<style>
+    .main-title {
+        font-size: 2.3rem;
+        font-weight: 700;
+        color: #2563EB;
+    }
+    .subtitle {
+        color: #64748B;
+        font-size: 1rem;
+    }
+    .metric-card {
+        background-color: #F1F5F9;
+        padding: 18px;
+        border-radius: 12px;
+        text-align: center;
+    }
+    .stProgress > div > div > div > div {
+        background-color: #2563EB;
+    }
+</style>
+""", unsafe_allow_html=True)
+
+# --------------------------------------------------
+# SESSION STATE INITIALIZATION
+# --------------------------------------------------
+
+DEFAULTS = {
+    "target": 100000.0,
+    "current": 20000.0,
+    "months": 8,
+    "messages": [
+        {
+            "role": "assistant",
+            "content": (
+                "Hello! 👋 I am your Savings Goal Planner. "
+                "Tell me your savings target, current savings, "
+                "or the number of months you have to reach your goal."
+            )
+        }
+    ]
+}
+
+for key, value in DEFAULTS.items():
+    if key not in st.session_state:
+        st.session_state[key] = value
+
+# --------------------------------------------------
+# CORE CALCULATION FUNCTIONS
+# --------------------------------------------------
+
+def calculate_monthly_savings(target, current, months):
+    """Calculate the required monthly savings contribution."""
+
+    remaining = max(target - current, 0)
+
+    if months <= 0:
+        return 0
+
+    return remaining / months
+
+
+def calculate_progress(target, current):
+    """Calculate savings progress as a percentage."""
+
+    if target <= 0:
+        return 0
+
+    return min((current / target) * 100, 100)
+
+
+def format_currency(amount):
+    """Format an amount in Indian Rupees."""
+
+    return f"₹{amount:,.2f}"
+
+
+def get_plan_status(target, current):
+    if current >= target:
+        return "Goal achieved! 🎉"
+
+    return "Savings in progress"
+
+
+# --------------------------------------------------
+# INPUT PARSING
+# --------------------------------------------------
+
+def extract_amount(text):
+    """Extract the first numeric amount from a message."""
+
+    match = re.search(
+        r"(?:₹|rs\.?|inr)?\s*([\d,]+(?:\.\d+)?)",
+        text,
+        re.IGNORECASE
+    )
+
+    if match:
+        return float(match.group(1).replace(",", ""))
+
+    return None
+
+
+def process_message(message):
+    """
+    Interpret simple conversational commands and
+    update the savings plan.
+    """
+
+    text = message.lower().strip()
+    amount = extract_amount(message)
+
+    if any(word in text for word in ["target", "goal"]):
+        if amount is not None and amount > 0:
+            st.session_state.target = amount
+            return (
+                f"Your savings target has been updated to "
+                f"{format_currency(amount)}."
+            )
+
+        return "Please provide a valid positive target amount."
+
+    elif any(word in text for word in [
+        "current", "saved", "saving", "balance"
+    ]):
+        if amount is not None and amount >= 0:
+            st.session_state.current = amount
+            return (
+                f"Your current savings have been updated to "
+                f"{format_currency(amount)}."
+            )
+
+        return "Please provide a valid current savings amount."
+
+    elif any(word in text for word in [
+        "month", "months", "deadline", "time"
+    ]):
+        if amount is not None and amount > 0:
+            if not amount.is_integer():
+                return "Please enter the time period as a whole number of months."
+
+            st.session_state.months = int(amount)
+            return (
+                f"Your savings timeline has been updated to "
+                f"{int(amount)} months."
+            )
+
+        return "Please specify a valid number of months."
+
+    elif any(word in text for word in [
+        "calculate", "plan", "monthly", "contribution"
+    ]):
+        return "Here is your updated savings plan."
+
+    elif any(word in text for word in [
+        "help", "options"
+    ]):
+        return (
+            "You can update your plan by sending messages such as:\n\n"
+            "- Target 150000\n"
+            "- Current savings 30000\n"
+            "- Months 10\n"
+            "- Calculate my monthly contribution"
+        )
+
     else:
-        # Fill the next missing slot in a predictable order.
-        if s["target"] is None and amount is not None:
-            s["target"] = amount
-        elif s["current"] is None and amount is not None:
-            s["current"] = amount
-        elif s["months"] is None:
-            months = parse_months(text)
-            if months is not None:
-                s["months"] = months
-                s["deadline"] = deadline_from_months(months)
+        return (
+            "I can help update your savings target, current savings, "
+            "or timeline. Type 'help' to see example commands."
+        )
 
-    # Handle a natural-language deadline such as "in 8 months".
-    months = parse_months(text)
-    if months is not None and ("in " in low or "month" in low):
-        s["months"] = months
-        s["deadline"] = deadline_from_months(months)
 
-    # Validation and clarification.
-    if s["target"] is not None and s["target"] <= 0:
-        s["target"] = None
-        return "The target must be greater than zero. Please enter a valid target amount."
-    if s["current"] is not None and s["current"] < 0:
-        s["current"] = None
-        return "Current savings cannot be negative. Please enter zero or a positive amount."
-    if s["target"] is not None and s["current"] is not None and s["current"] > s["target"]:
-        return f"You have entered current savings (₹{s['current']:,.2f}) greater than your target (₹{s['target']:,.2f}). Should I update the target or correct your current savings?"
+# --------------------------------------------------
+# CALCULATE CURRENT PLAN
+# --------------------------------------------------
 
-    missing = [k for k in ["target","current","months"] if s[k] is None]
-    if "target" in missing:
-        return "What is your savings target amount?"
-    if "current" in missing:
-        return "How much have you already saved? Enter 0 if you are starting from scratch."
-    if "months" in missing:
-        return "By when do you want to reach the goal? You can say, for example, 'in 8 months'."
+monthly_savings = calculate_monthly_savings(
+    st.session_state.target,
+    st.session_state.current,
+    st.session_state.months
+)
 
-    monthly = calculate_monthly_contribution(s["target"], s["current"], s["months"])
-    remaining = max(0, s["target"] - s["current"])
-    pct = progress_percent(s["target"], s["current"])
-    return (f"Here is your updated plan:\n\n"
-            f"- **Target:** ₹{s['target']:,.2f}\n"
-            f"- **Already saved:** ₹{s['current']:,.2f}\n"
-            f"- **Remaining:** ₹{remaining:,.2f}\n"
-            f"- **Time available:** {s['months']} months\n"
-            f"- **Required monthly contribution:** **₹{monthly:,.2f}**\n"
-            f"- **Current progress:** {pct}%\n\n"
-            f"I’ll recalculate this plan whenever you change the target, current savings, or deadline. "
-            f"This estimate assumes equal monthly contributions and no interest or investment returns.")
+remaining = max(
+    st.session_state.target - st.session_state.current,
+    0
+)
 
+progress = calculate_progress(
+    st.session_state.target,
+    st.session_state.current
+)
+
+# --------------------------------------------------
+# SIDEBAR: PLAN SNAPSHOT
+# --------------------------------------------------
+
+with st.sidebar:
+    st.header("📊 Savings Plan Snapshot")
+
+    st.metric(
+        "Target Amount",
+        format_currency(st.session_state.target)
+    )
+
+    st.metric(
+        "Current Savings",
+        format_currency(st.session_state.current)
+    )
+
+    st.metric(
+        "Remaining Amount",
+        format_currency(remaining)
+    )
+
+    st.divider()
+
+    st.subheader("Update Your Plan")
+
+    with st.form("plan_form"):
+        new_target = st.number_input(
+            "Savings Target (₹)",
+            min_value=1.0,
+            value=float(st.session_state.target),
+            step=1000.0
+        )
+
+        new_current = st.number_input(
+            "Current Savings (₹)",
+            min_value=0.0,
+            value=float(st.session_state.current),
+            step=1000.0
+        )
+
+        new_months = st.number_input(
+            "Time Period (Months)",
+            min_value=1,
+            max_value=600,
+            value=int(st.session_state.months),
+            step=1
+        )
+
+        submitted = st.form_submit_button(
+            "Update Savings Plan",
+            use_container_width=True
+        )
+
+        if submitted:
+            st.session_state.target = new_target
+            st.session_state.current = new_current
+            st.session_state.months = new_months
+
+            st.rerun()
+
+    st.divider()
+
+    st.caption(
+        "Savings Goal Planner | Conversational AI Project"
+    )
+
+# --------------------------------------------------
+# MAIN DASHBOARD
+# --------------------------------------------------
+
+st.markdown(
+    '<div class="main-title">💰 Savings Goal Planner</div>',
+    unsafe_allow_html=True
+)
+
+st.markdown(
+    '<div class="subtitle">'
+    'Plan your savings, track your progress, and achieve your goals.'
+    '</div>',
+    unsafe_allow_html=True
+)
+
+st.write("")
+
+# --------------------------------------------------
+# KEY METRICS
+# --------------------------------------------------
+
+col1, col2, col3 = st.columns(3)
+
+with col1:
+    st.metric(
+        "Monthly Savings Required",
+        format_currency(monthly_savings)
+    )
+
+with col2:
+    st.metric(
+        "Remaining Savings",
+        format_currency(remaining)
+    )
+
+with col3:
+    st.metric(
+        "Goal Progress",
+        f"{progress:.1f}%"
+    )
+
+# --------------------------------------------------
+# PROGRESS TRACKER
+# --------------------------------------------------
+
+st.subheader("🎯 Your Savings Progress")
+
+st.progress(progress / 100)
+
+st.write(
+    f"**{format_currency(st.session_state.current)}** saved "
+    f"out of **{format_currency(st.session_state.target)}**"
+)
+
+st.info(
+    f"Status: {get_plan_status(st.session_state.target, st.session_state.current)}"
+)
+
+# --------------------------------------------------
+# SAVINGS PLAN DETAILS
+# --------------------------------------------------
+
+st.subheader("📅 Your Monthly Savings Plan")
+
+if remaining == 0:
+    st.success(
+        "Congratulations! You have already achieved your savings goal."
+    )
+else:
+    st.write(
+        f"To reach your goal in **{st.session_state.months} months**, "
+        f"you need to save approximately "
+        f"**{format_currency(monthly_savings)} per month**."
+    )
+
+    st.caption(
+        "This estimate assumes equal monthly contributions and does "
+        "not include interest or investment returns."
+    )
+
+# --------------------------------------------------
+# CONVERSATIONAL CHAT INTERFACE
+# --------------------------------------------------
+
+st.divider()
+
+st.subheader("💬 Chat with Your Savings Assistant")
+
+# Display conversation history
 for msg in st.session_state.messages:
     with st.chat_message(msg["role"]):
         st.markdown(msg["content"])
 
-prompt = st.chat_input("Tell me your target, savings, deadline, or a correction…")
-if prompt:
-    st.session_state.messages.append({"role":"user","content":prompt})
-    with st.chat_message("user"):
-        st.markdown(prompt)
-    answer = reply(prompt)
-    st.session_state.messages.append({"role":"assistant","content":answer})
-    with st.chat_message("assistant"):
-        st.markdown(answer)
+# Receive new user message
+user_input = st.chat_input(
+    "Example: Change my target to ₹150000"
+)
 
-with st.sidebar:
-    st.subheader("Plan snapshot")
-    s = st.session_state.slots
-    st.metric("Target", f"₹{s['target']:,.0f}" if s["target"] is not None else "Not set")
-    st.metric("Current savings", f"₹{s['current']:,.0f}" if s["current"] is not None else "Not set")
-    st.metric("Deadline", f"{s['months']} months" if s["months"] is not None else "Not set")
-    if all(s[k] is not None for k in ["target","current","months"]) and s["target"] >= s["current"] and s["months"] > 0:
-        st.metric("Monthly contribution", f"₹{calculate_monthly_contribution(s['target'],s['current'],s['months']):,.2f}")
-    if st.button("Start a new plan"):
-        st.session_state.slots = DEFAULT.copy()
-        st.session_state.messages = [{"role":"assistant","content":"Let's start again. What is your target amount?"}]
-        st.rerun()
+if user_input:
+
+    # Display user message
+    st.session_state.messages.append({
+        "role": "user",
+        "content": user_input
+    })
+
+    # Process user message
+    response = process_message(user_input)
+
+    # Recalculate the plan after processing
+    monthly_savings = calculate_monthly_savings(
+        st.session_state.target,
+        st.session_state.current,
+        st.session_state.months
+    )
+
+    remaining = max(
+        st.session_state.target - st.session_state.current,
+        0
+    )
+
+    # Add updated calculation to response
+    response += (
+        "\n\n### Your Updated Savings Plan"
+        f"\n- **Target:** {format_currency(st.session_state.target)}"
+        f"\n- **Current Savings:** {format_currency(st.session_state.current)}"
+        f"\n- **Remaining:** {format_currency(remaining)}"
+        f"\n- **Monthly Contribution:** {format_currency(monthly_savings)}"
+        f"\n- **Timeline:** {st.session_state.months} months"
+    )
+
+    st.session_state.messages.append({
+        "role": "assistant",
+        "content": response
+    })
+
+    st.rerun()
+
+# --------------------------------------------------
+# FOOTER
+# --------------------------------------------------
+
+st.divider()
+
+st.caption(
+    "Educational planning tool only. It does not provide "
+    "investment recommendations or guarantee financial outcomes."
+)
