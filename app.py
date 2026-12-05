@@ -224,7 +224,7 @@ st.markdown(
     '</div>',
     unsafe_allow_html=True
 )
-
+st.header("💰 Savings Goal Planner")
 st.markdown(
     '<div class="subtitle">'
     'Plan your savings, track your progress, and achieve your goals.'
