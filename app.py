@@ -49,17 +49,18 @@ st.markdown("""
     background: white;
 }
 
+/* Chat input positioning */
 [data-testid="stChatInput"] {
-    position: fixed;
-    bottom: 35px;
-    left: 280px;
-    right: 30px;
-    z-index: 999;
+    position: static !important;
+    width: 100%;
+    margin-top: 15px;
     background: white;
 }
 
+/* Footer */
 .footer {
-    padding-top: 80px;
+    padding-top: 25px;
+    padding-bottom: 15px;
     text-align: center;
     color: #71827B;
 }
