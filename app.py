@@ -158,11 +158,6 @@ else:
     total_remaining = None
     total_monthly = None
 
-remaining = max(total_target - total_current, 0)
-progress = progress_percent(total_target, total_current)
-status = get_plan_status(total_target, total_current)
-
-
 # =======================================
 # STICKY DASHBOARD HEADER
 # =======================================
