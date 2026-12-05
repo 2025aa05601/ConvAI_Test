@@ -2,6 +2,7 @@ import streamlit as st
 from datetime import date
 import re
 from core import calculate_monthly_contribution, progress_percent, parse_amount, parse_months, deadline_from_months, months_until
+import plotly.graph_objects as go
 
 # --------------------------------------------------
 # PAGE CONFIGURATION
@@ -14,30 +15,33 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
-# --------------------------------------------------
-# CUSTOM STYLING
-# --------------------------------------------------
-
+# CSS
 st.markdown("""
 <style>
-    .main-title {
-        font-size: 2.3rem;
-        font-weight: 700;
-        color: #2563EB;
-    }
-    .subtitle {
-        color: #64748B;
-        font-size: 1rem;
-    }
-    .metric-card {
-        background-color: #F1F5F9;
-        padding: 18px;
-        border-radius: 12px;
-        text-align: center;
-    }
-    .stProgress > div > div > div > div {
-        background-color: #2563EB;
-    }
+
+/* Main application */
+.block-container {
+    padding-top: 1rem;
+    padding-bottom: 1rem;
+}
+
+/* Fixed dashboard header */
+.dashboard-header {
+    position: sticky;
+    top: 0;
+    background: #F5F8F6;
+    z-index: 100;
+    padding: 10px 0;
+}
+
+/* Chat area */
+.chat-section {
+    border: 1px solid #E5ECE8;
+    border-radius: 12px;
+    padding: 12px;
+    background: white;
+}
+
 </style>
 """, unsafe_allow_html=True)
 
@@ -46,9 +50,9 @@ st.markdown("""
 # --------------------------------------------------
 
 DEFAULTS = {
-    "target": 100000.0,
-    "current": 20000.0,
-    "months": 8,
+   # "target": 100000.0,
+   # "current": 20000.0,
+   # "months": 8,
     "messages": [
         {
             "role": "assistant",
@@ -211,73 +215,6 @@ progress = calculate_progress(
 )
 
 # --------------------------------------------------
-# SIDEBAR: PLAN SNAPSHOT
-# --------------------------------------------------
-
-with st.sidebar:
-    st.header("📊 Savings Plan Snapshot")
-
-    st.metric(
-        "Target Amount",
-        format_currency(st.session_state.target)
-    )
-
-    st.metric(
-        "Current Savings",
-        format_currency(st.session_state.current)
-    )
-
-    st.metric(
-        "Remaining Amount",
-        format_currency(remaining)
-    )
-
-    st.divider()
-
-    st.subheader("Update Your Plan")
-
-    with st.form("plan_form"):
-        new_target = st.number_input(
-            "Savings Target (₹)",
-            min_value=1.0,
-            value=float(st.session_state.target),
-            step=1000.0
-        )
-
-        new_current = st.number_input(
-            "Current Savings (₹)",
-            min_value=0.0,
-            value=float(st.session_state.current),
-            step=1000.0
-        )
-
-        new_months = st.number_input(
-            "Time Period (Months)",
-            min_value=1,
-            max_value=600,
-            value=int(st.session_state.months),
-            step=1
-        )
-
-        submitted = st.form_submit_button(
-            "Update Savings Plan",
-            use_container_width=True
-        )
-
-        if submitted:
-            st.session_state.target = new_target
-            st.session_state.current = new_current
-            st.session_state.months = new_months
-
-            st.rerun()
-
-    st.divider()
-
-    st.caption(
-        "Savings Goal Planner | Conversational AI Project"
-    )
-
-# --------------------------------------------------
 # MAIN DASHBOARD
 # --------------------------------------------------
 
@@ -299,7 +236,7 @@ st.write("")
 # KEY METRICS
 # --------------------------------------------------
 
-col1, col2, col3 = st.columns(3)
+col1, col2, col3, col4 = st.columns(3)
 
 with col1:
     st.metric(
@@ -315,6 +252,12 @@ with col2:
 
 with col3:
     st.metric(
+        "Target Amount",
+        format_currency(st.session_state.target)
+    )
+
+with col4:
+    st.metric(
         "Goal Progress",
         f"{progress:.1f}%"
     )
@@ -325,16 +268,47 @@ with col3:
 
 st.subheader("🎯 Your Savings Progress")
 
-st.progress(progress / 100)
+fig = go.Figure()
 
-st.write(
-    f"**{format_currency(st.session_state.current)}** saved "
-    f"out of **{format_currency(st.session_state.target)}**"
+# Saved amount
+fig.add_trace(go.Bar(
+    y=["Savings Goal"],
+    x=[st.session_state.current],
+    name="Saved",
+    orientation="h",
+    marker_color="#16845B",
+    text=[f"₹{st.session_state.current:,.0f}"],
+    textposition="inside"
+))
+
+# Remaining amount
+fig.add_trace(go.Bar(
+    y=["Savings Goal"],
+    x=[remaining],
+    name="Remaining",
+    orientation="h",
+    marker_color="#E6EDE8",
+    text=[f"₹{remaining:,.0f}"],
+    textposition="inside"
+))
+
+fig.update_layout(
+    barmode="stack",
+    title=f"Savings Progress - {progress:.1f}% Completed",
+    xaxis_title="Amount (₹)",
+    yaxis_title="",
+    xaxis=dict(range=[0, st.session_state.target]),
+    height=220,
+    showlegend=True,
+    legend=dict(orientation="h", y=-0.4),
+    margin=dict(l=20, r=20, t=60, b=60)
 )
 
-st.info(
-    f"Status: {get_plan_status(st.session_state.target, st.session_state.current)}"
-)
+st.plotly_chart(fig, use_container_width=True)
+
+st.write(f"**Saved:** ₹{st.session_state.current:,.0f}")
+st.write(f"**Remaining:** ₹{remaining:,.0f}")
+st.write(f"**Target:** ₹{st.session_state.target:,.0f}")
 
 # --------------------------------------------------
 # SAVINGS PLAN DETAILS
