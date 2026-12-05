@@ -276,7 +276,7 @@ with dashboard_col:
             "and excludes interest or investment returns."
         )
 
-    st.caption(f"Current status: {status}")
+    st.write(f"Current status: {status}")
 
 
 # =======================================
