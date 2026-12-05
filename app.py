@@ -308,10 +308,6 @@ fig.update_layout(
 
 st.plotly_chart(fig, use_container_width=True)
 
-st.write(f"**Saved:** ₹{st.session_state.current:,.0f}")
-st.write(f"**Remaining:** ₹{remaining:,.0f}")
-st.write(f"**Target:** ₹{st.session_state.target:,.0f}")
-
 # --------------------------------------------------
 # SAVINGS PLAN DETAILS
 # --------------------------------------------------
