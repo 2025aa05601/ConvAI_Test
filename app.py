@@ -219,7 +219,9 @@ progress = calculate_progress(
 # --------------------------------------------------
 
 st.markdown(
-    '<div class="main-title">💰 Savings Goal Planner</div>',
+    '<div class="main-title">'
+    '💰 Savings Goal Planner'
+    '</div>',
     unsafe_allow_html=True
 )
 
