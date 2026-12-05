@@ -421,3 +421,10 @@ st.caption(
     "Educational planning tool only. It does not provide "
     "investment recommendations or guarantee financial outcomes."
 )
+
+st.markdown("""
+<div class="footer">
+    "Educational planning tool only. It does not provide "
+    "investment recommendations or guarantee financial outcomes."
+</div>
+""", unsafe_allow_html=True)
