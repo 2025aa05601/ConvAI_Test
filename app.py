@@ -316,15 +316,5 @@ st.markdown("""
         </span>
         | Plan smarter. Save better.
     </div>
-
-    <div style="margin-bottom:10px;">
-        📊 Analytics &nbsp; | &nbsp;
-        💡 Savings Tips &nbsp; | &nbsp;
-    </div>
-
-   <div style="font-size:11px;">
-        🔒 Your savings journey, made simple.
-    </div>
-
 </div>
 """, unsafe_allow_html=True)
